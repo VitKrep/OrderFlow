@@ -26,7 +26,7 @@ def test_new_has_no_time_limit(date):
 
 
 @pytest.mark.parametrize("status", ["PAID", "PROCESSING"])
-@pytest.mark.parametrize("date", [None, "", "abc", "2026-05-01T12:00:01"])
+@pytest.mark.parametrize("date", [None, "", "abc", "2026-02-30T12:00:00", "2026-05-01T12:00:01"])
 def test_unverifiable_age_is_rejected(status, date):
     with pytest.raises(ValueError, match="utworzenia"):
         validate_cancellation({"status": status, "created_at": date}, CREATED)
