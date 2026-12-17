@@ -256,7 +256,10 @@ def handle_order_cancellation():
         if order["status"] == "PAID":
             print("Wymagany jest ręczny zwrot środków.")
         else:
-            print("Sprawdź płatność. Jeśli wpłynęła, wymagany jest ręczny zwrot środków.")
+            print(
+                "Sprawdź płatność. Jeśli środki wpłynęły, wymagany jest ręczny zwrot. "
+                "Jeśli nie wpłynęły, nie zlecaj zwrotu."
+            )
 
 
 def handle_order_report():

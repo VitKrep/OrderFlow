@@ -51,7 +51,12 @@ def test_success_changes_only_status(records, monkeypatch, capsys, status, metho
         assert "zwrot" not in out
     else:
         assert out.count("ręczny zwrot") == 1
-        assert ("Sprawdź płatność" in out) == (status != "PAID")
+        if status == "PAID":
+            assert "Wymagany jest ręczny zwrot środków." in out
+            assert "Sprawdź płatność" not in out
+        else:
+            assert "Jeśli środki wpłynęły" in out
+            assert "Jeśli nie wpłynęły, nie zlecaj zwrotu." in out
 
     report = orders.build_order_report(saved)
     assert report["status_counts"]["CANCELLED"] == 1
