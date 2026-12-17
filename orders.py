@@ -1,5 +1,7 @@
 """Podstawowe operacje na zamówieniach."""
 
+from datetime import datetime, timedelta
+
 from customers import get_customer_name
 from products import format_price
 from storage import load_json, save_json
@@ -19,6 +21,13 @@ KNOWN_ORDER_STATUSES = [
 MANAGEABLE_ORDER_STATUSES = ["NEW", "PAID", "PROCESSING", "SHIPPED", "DELIVERED"]
 PAYMENT_METHODS = ["CARD", "TRANSFER", "CASH_ON_DELIVERY"]
 DELIVERY_METHODS = ["COURIER", "PARCEL_LOCKER", "PICKUP_POINT", "STORE_PICKUP"]
+
+CANCELLATION_LIMITS = {"PAID": timedelta(minutes=30), "PROCESSING": timedelta(minutes=15)}
+CANCELLATION_BLOCKS = {
+    "SHIPPED": "Zamówienie przekazano już do dostawy.",
+    "DELIVERED": "Zamówienie już dostarczono. Skorzystaj z procedury zwrotu towaru.",
+    "CANCELLED": "Zamówienie jest już anulowane.",
+}
 
 
 def load_orders():
@@ -102,6 +111,37 @@ def change_order_status(order, new_status):
         raise ValueError("Statusu zamówienia anulowanego nie można zmienić.")
 
     order["status"] = normalized_status
+
+
+def validate_cancellation(order, now):
+    """Sprawdza możliwość anulowania w podanej chwili bez zmiany danych."""
+    status = order.get("status")
+    if status == "NEW":
+        return
+    if status not in CANCELLATION_LIMITS:
+        raise ValueError(CANCELLATION_BLOCKS.get(status, "Nieznany status zamówienia."))
+
+    # OrderFlow zapisuje lokalny czas utworzenia z dokładnością do sekundy.
+    try:
+        created_at = datetime.strptime(order.get("created_at"), "%Y-%m-%dT%H:%M:%S")
+    except (TypeError, ValueError) as error:
+        raise ValueError("Nie można ustalić daty utworzenia zamówienia.") from error
+    if created_at > now:
+        raise ValueError("Data utworzenia zamówienia jest w przyszłości.")
+    if now - created_at > CANCELLATION_LIMITS[status]:
+        raise ValueError("Upłynął czas na anulowanie zamówienia.")
+
+
+def cancel_order(preview, confirmed_at):
+    """Zapisuje anulowanie tylko dla rekordu, który pracownik potwierdził."""
+    orders = load_orders()
+    current = find_order_by_id(orders, preview["id"])
+    if current is None or current != preview:
+        raise ValueError("Dane zamówienia zmieniły się. Wybierz zamówienie ponownie.")
+
+    validate_cancellation(current, confirmed_at)
+    cancelled = {**current, "status": "CANCELLED"}
+    save_orders([cancelled if order is current else order for order in orders])
 
 
 def sort_orders_by_date(orders, descending=True):
