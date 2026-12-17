@@ -7,6 +7,7 @@ from orders import (
     PAYMENT_METHODS,
     add_order,
     build_order_item,
+    cancel_order,
     change_order_status,
     create_order,
     display_order_details,
@@ -15,6 +16,7 @@ from orders import (
     find_order_by_id,
     load_orders,
     save_orders,
+    validate_cancellation,
 )
 from products import (
     display_products,
@@ -23,6 +25,7 @@ from products import (
     get_available_products,
     load_products,
 )
+from time_utils import get_current_datetime
 from validation import is_valid_identifier, parse_positive_integer
 
 
@@ -36,6 +39,7 @@ def show_menu():
     print("3. Utwórz zamówienie")
     print("4. Zmień status zamówienia")
     print("5. Raport zamówień")
+    print("6. Anuluj zamówienie")
     print("0. Zakończ")
     print("-" * 44)
 
@@ -214,6 +218,47 @@ def handle_status_change():
     print(f'Status zamówienia {order["id"]} zmieniono na {new_status}.\n')
 
 
+def handle_order_cancellation():
+    """Wyświetla zamówienie i wymaga wyraźnego potwierdzenia anulowania."""
+    show_section("ANULOWANIE ZAMÓWIENIA")
+    try:
+        order_id = input("Podaj ID zamówienia: ").strip()
+        if not is_valid_identifier(order_id, "ORD"):
+            print("ID zamówienia powinno mieć format ORD-0001.")
+            return
+
+        order = find_order_by_id(load_orders(), order_id)
+        if order is None:
+            print("Nie znaleziono zamówienia.")
+            return
+
+        validate_cancellation(order, get_current_datetime())
+        print(f'Zamówienie {order["id"]} | Status: {order["status"]}')
+        answer = input("Czy anulować zamówienie? Wpisz TAK, aby potwierdzić: ")
+        if answer.strip().casefold() != "tak":
+            print("Nie potwierdzono anulowania. Dane pozostały bez zmian.")
+            return
+    except (EOFError, KeyboardInterrupt):
+        print("\nPrzerwano anulowanie. Dane pozostały bez zmian.")
+        return
+    except ValueError as error:
+        print(f"Nie można anulować zamówienia. {error}")
+        return
+
+    try:
+        cancel_order(order, get_current_datetime())
+    except ValueError as error:
+        print(f"Nie można anulować zamówienia. {error}")
+        return
+
+    print(f'Anulowano zamówienie {order["id"]}. Status: CANCELLED.')
+    if order.get("payment_method") in ("CARD", "TRANSFER"):
+        if order["status"] == "PAID":
+            print("Wymagany jest ręczny zwrot środków.")
+        else:
+            print("Sprawdź płatność. Jeśli wpłynęła, wymagany jest ręczny zwrot środków.")
+
+
 def handle_order_report():
     """Obsługuje wyświetlenie podsumowania zamówień."""
     show_section("RAPORT ZAMÓWIEŃ", 50)
@@ -228,6 +273,7 @@ def main():
         "3": handle_order_creation,
         "4": handle_status_change,
         "5": handle_order_report,
+        "6": handle_order_cancellation,
     }
 
     while True:
