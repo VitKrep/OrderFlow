@@ -218,34 +218,37 @@ def handle_status_change():
     print(f'Status zamówienia {order["id"]} zmieniono na {new_status}.\n')
 
 
-def handle_order_cancellation():
-    """Wyświetla zamówienie i wymaga wyraźnego potwierdzenia anulowania."""
-    show_section("ANULOWANIE ZAMÓWIENIA")
+def confirm_order_cancellation():
+    """Zwraca zamówienie wybrane przez pracownika lub None po rezygnacji."""
     try:
         order_id = input("Podaj ID zamówienia: ").strip()
         if not is_valid_identifier(order_id, "ORD"):
-            print("ID zamówienia powinno mieć format ORD-0001.")
-            return
+            raise ValueError("ID zamówienia powinno mieć format ORD-0001.")
 
         order = find_order_by_id(load_orders(), order_id)
         if order is None:
-            print("Nie znaleziono zamówienia.")
-            return
+            raise ValueError("Nie znaleziono zamówienia.")
 
         validate_cancellation(order, get_current_datetime())
         print(f'Zamówienie {order["id"]} | Status: {order["status"]}')
         answer = input("Czy anulować zamówienie? Wpisz TAK, aby potwierdzić: ")
-        if answer.strip().casefold() != "tak":
-            print("Nie potwierdzono anulowania. Dane pozostały bez zmian.")
-            return
     except (EOFError, KeyboardInterrupt):
         print("\nPrzerwano anulowanie. Dane pozostały bez zmian.")
-        return
-    except ValueError as error:
-        print(f"Nie można anulować zamówienia. {error}")
-        return
+        return None
 
+    if answer.strip().casefold() != "tak":
+        print("Nie potwierdzono anulowania. Dane pozostały bez zmian.")
+        return None
+    return order
+
+
+def handle_order_cancellation():
+    """Obsługuje anulowanie i wyświetla wynik po udanym zapisie."""
+    show_section("ANULOWANIE ZAMÓWIENIA")
     try:
+        order = confirm_order_cancellation()
+        if order is None:
+            return
         cancel_order(order, get_current_datetime())
     except ValueError as error:
         print(f"Nie można anulować zamówienia. {error}")
